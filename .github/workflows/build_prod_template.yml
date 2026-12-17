@@ -13,6 +13,9 @@ on:
           - staging
           - juliett
           - tango
+          - aws-staging
+          - aws-prod-us-west-2
+          - aws-prod-us-east-1
       skip_cache:
         description: Skip build cache
         required: false
@@ -30,6 +33,7 @@ jobs:
   build-template:
     name: Build E2B template
     runs-on: ubuntu-latest
+    environment: ${{ startsWith(inputs.target_environment, 'aws-') && inputs.target_environment || '' }}
     steps:
       - name: Checkout repository
         uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
@@ -55,6 +59,9 @@ jobs:
       - name: Resolve target environment
         env:
           TARGET_ENVIRONMENT: ${{ inputs.target_environment }}
+          AWS_DOMAIN: ${{ secrets.E2B_AWS_DOMAIN }}
+          AWS_NAMESPACE: ${{ secrets.E2B_AWS_NAMESPACE }}
+          AWS_API_KEY: ${{ secrets.E2B_AWS_API_KEY }}
           FOXTROT_DOMAIN: ${{ vars.E2B_DOMAIN }}
           FOXTROT_API_KEY: ${{ secrets.E2B_PROD_API_KEY }}
           STAGING_API_KEY: ${{ secrets.E2B_STAGING_API_KEY }}
@@ -79,6 +86,12 @@ jobs:
             tango)
               E2B_DOMAIN="e2b-tango.dev"
               E2B_API_KEY="$TANGO_API_KEY"
+              ;;
+            aws-staging|aws-prod-us-west-2|aws-prod-us-east-1)
+              E2B_DOMAIN="$AWS_DOMAIN"
+              E2B_API_KEY="$AWS_API_KEY"
+              : "${AWS_NAMESPACE:?Missing E2B_AWS_NAMESPACE for target environment}"
+              echo "E2B_TEMPLATE_NAMESPACE=$AWS_NAMESPACE" >> "$GITHUB_ENV"
               ;;
             *)
               echo "Unknown target environment: $TARGET_ENVIRONMENT" >&2

@@ -31,6 +31,14 @@ SKIP_CACHE=true python build_prod.py
 
 If you want to customize the Code Interpreter sandbox (e.g.: add a preinstalled package) you can do that by creating a [custom sandbox template](https://e2b.dev/docs/template/quickstart).
 
+## AWS builds in GitHub Actions
+
+Select the target in **Build Prod Template**. Each AWS target uses the GitHub
+environment of the same name. Set `E2B_AWS_DOMAIN`, `E2B_AWS_NAMESPACE` and
+`E2B_AWS_API_KEY` as environment secrets so the build logs mask their values.
+Use the project slug for the namespace and a key from that project. The build
+requests `<namespace>/code-interpreter-v1` so an unrelated project key fails.
+
 ## Creating a custom template
 
 1. Install E2B SDK
