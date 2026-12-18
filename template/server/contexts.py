@@ -3,7 +3,6 @@ import uuid
 from typing import Optional
 
 from api.models.context import Context
-from fastapi.responses import PlainTextResponse
 
 from consts import JUPYTER_BASE_URL
 from errors import ExecutionError
@@ -63,10 +62,21 @@ async def create_context(client, websockets: dict, language: str, cwd: str) -> C
     logger.info(f"Setting working directory to {cwd}")
     try:
         await ws.change_current_directory(cwd, language)
-    except ExecutionError:
-        return PlainTextResponse(
-            "Failed to set working directory",
-            status_code=500,
-        )
+    except ExecutionError as error:
+        # Callers expect a Context or an exception: the lifespan and
+        # execution paths read context.id, so returning an HTTP response
+        # here crashed them with an AttributeError. The half-created
+        # context also stayed registered and listed, so clean it up and
+        # let the caller turn the failure into its own error response.
+        websockets.pop(context_id, None)
+        try:
+            await ws.close()
+        except Exception:
+            pass
+        try:
+            await client.delete(f"{JUPYTER_BASE_URL}/api/kernels/{context_id}")
+        except Exception:
+            pass
+        raise ExecutionError("Failed to set working directory") from error
 
     return Context(language=language, id=context_id, cwd=cwd)
