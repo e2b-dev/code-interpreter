@@ -1,3 +1,4 @@
+import datetime
 import sys
 
 import IPython
@@ -25,7 +26,7 @@ class E2BDataFormatter(BaseFormatter):
         for key, value in result.items():
             # Check each column's values
             result[key] = [
-                v.isoformat() if isinstance(v, pandas.Timestamp) else v for v in value
+                v.isoformat() if isinstance(v, datetime.date) else v for v in value
             ]
         return result
 
