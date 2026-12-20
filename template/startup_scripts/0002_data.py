@@ -1,3 +1,4 @@
+import math
 import sys
 
 import IPython
@@ -24,10 +25,18 @@ class E2BDataFormatter(BaseFormatter):
         result = obj.to_dict(orient="list")
         for key, value in result.items():
             # Check each column's values
-            result[key] = [
-                v.isoformat() if isinstance(v, pandas.Timestamp) else v for v in value
-            ]
+            result[key] = [_json_cell(v, pandas) for v in value]
         return result
+
+
+def _json_cell(value, pandas):
+    if isinstance(value, pandas.Timestamp):
+        return value.isoformat()
+    # NaN and inf survive to_dict as floats. Jupyter refuses them in JSON
+    # and prints "Out of range float values are not JSON compliant".
+    if isinstance(value, float) and not math.isfinite(value):
+        return None
+    return value
 
 
 class E2BChartFormatter(BaseFormatter):
