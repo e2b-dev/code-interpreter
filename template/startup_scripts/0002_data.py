@@ -1,4 +1,3 @@
-import datetime
 import sys
 
 import IPython
@@ -23,11 +22,13 @@ class E2BDataFormatter(BaseFormatter):
             return super().__call__(obj)
 
         result = obj.to_dict(orient="list")
+        # Startup scripts share the notebook namespace. A user import named
+        # datetime would replace a module-level import, so bind the type here.
+        from datetime import date
+
         for key, value in result.items():
             # Check each column's values
-            result[key] = [
-                v.isoformat() if isinstance(v, datetime.date) else v for v in value
-            ]
+            result[key] = [v.isoformat() if isinstance(v, date) else v for v in value]
         return result
 
 
