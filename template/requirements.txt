@@ -3,7 +3,7 @@ jupyter-server==2.21.1
 ipykernel==6.31.0
 ipython==9.15.0
 
-orjson==3.11.9
+orjson==3.13.0
 pandas==2.2.3
 matplotlib==3.11.2
 pillow==13.0.0
