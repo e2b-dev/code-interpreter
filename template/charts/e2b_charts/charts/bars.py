@@ -26,19 +26,19 @@ class BarChart(Chart2D):
                 number = int(group_label[10:])
                 group_label = f"Group {number}"
 
-            heights = [rect.get_height() for rect in container]
-            if all(height == heights[0] for height in heights):
-                # vertical bars
-                self._change_orientation()
+            if container.orientation == "horizontal":
                 labels = [label.get_text() for label in ax.get_yticklabels()]
                 values = [rect.get_width() for rect in container]
             else:
-                # horizontal bars
                 labels = [label.get_text() for label in ax.get_xticklabels()]
-                values = heights
+                values = [rect.get_height() for rect in container]
             for label, value in zip(labels, values):
                 bar = BarData(label=label, value=value, group=group_label)
                 self.elements.append(bar)
+
+        # Swap the axis labels once per chart, not once per series
+        if any(c.orientation == "horizontal" for c in ax.containers):
+            self._change_orientation()
 
 
 class BoxAndWhiskerData(BaseModel):
