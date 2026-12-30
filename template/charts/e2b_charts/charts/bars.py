@@ -74,7 +74,7 @@ class BoxAndWhiskerChart(Chart2D):
                     "label": label,
                     "width": max(x_vertices) - x,
                     "height": max(y_vertices) - y,
-                    "outliers": [],
+                    "marker_lines": [],
                 }
             )
 
@@ -95,14 +95,21 @@ class BoxAndWhiskerChart(Chart2D):
             if orientation == "vertical":
                 xdata, ydata = ydata, xdata
 
-            if len(xdata) == 1:
+            # All outliers of a box are drawn as one line with markers only
+            markers_only = line.get_linestyle() == "None" and line.get_marker() not in (
+                None,
+                "None",
+                "none",
+                " ",
+                "",
+            )
+            if len(xdata) == 1 or (markers_only and len(set(xdata)) == 1):
                 for box in boxes:
                     if box["x"] <= xdata[0] <= box["x"] + box["width"]:
+                        box["marker_lines"].append(ydata)
                         break
-                else:
-                    continue
+                continue
 
-                box["outliers"].append(ydata[0])
             if len(ydata) != 2:
                 continue
             for box in boxes:
@@ -125,6 +132,18 @@ class BoxAndWhiskerChart(Chart2D):
                 box["whisker_lower"] = lower_value
             elif lower_value == box["y"] + box["height"]:
                 box["whisker_upper"] = upper_value
+
+        for box in boxes:
+            # Outliers are always beyond the whiskers, unlike mean markers or
+            # data points plotted over the box
+            box["outliers"] = [
+                value
+                for values in box["marker_lines"]
+                if not any(
+                    box["whisker_lower"] <= v <= box["whisker_upper"] for v in values
+                )
+                for value in values
+            ]
 
         self.elements = [
             BoxAndWhiskerData(

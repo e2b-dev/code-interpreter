@@ -1,3 +1,5 @@
+import pytest
+
 code = """
 import matplotlib.pyplot as plt
 import numpy as np
@@ -51,3 +53,66 @@ def test_box_and_whiskers(run_chart):
     assert [bar["third_quartile"] for bar in bars] == [90, 90.5, 86]
     assert [bar["max"] for bar in bars] == [92, 95, 88]
     assert [bar["label"] for bar in bars] == ["Class A", "Class B", "Class C"]
+
+
+@pytest.mark.parametrize("orientation", ["vertical", "horizontal"])
+@pytest.mark.parametrize(
+    "extra, outliers",
+    [
+        ([], []),
+        ([100], [100]),
+        ([100, 200], [100, 200]),
+        ([100, 200, 300], [100, 200, 300]),
+        ([-100, 100], [-100, 100]),
+        ([100, 100], [100, 100]),
+    ],
+)
+def test_box_and_whiskers_outliers(run_chart, orientation, extra, outliers):
+    chart = run_chart(
+        f"""
+        import matplotlib.pyplot as plt
+
+        data = [list(range(1, 21)) + {extra}, [1, 2, 3, 4, 5]]
+        plt.boxplot(data, orientation="{orientation}", patch_artist=True)
+        plt.show()
+        """
+    )
+
+    assert chart["type"] == "box_and_whisker"
+    assert [box["outliers"] for box in chart["elements"]] == [outliers, []]
+    assert [box["min"] for box in chart["elements"]] == [1, 1]
+    assert [box["max"] for box in chart["elements"]] == [20, 5]
+
+
+@pytest.mark.parametrize("orientation", ["vertical", "horizontal"])
+def test_box_and_whiskers_ignores_means_inside_whiskers(run_chart, orientation):
+    chart = run_chart(
+        f"""
+        import matplotlib.pyplot as plt
+
+        data = [list(range(1, 21)) + [-100, 100], [1, 2, 3, 4, 5]]
+        plt.boxplot(
+            data, orientation="{orientation}", showmeans=True, patch_artist=True
+        )
+        plt.show()
+        """
+    )
+
+    assert [box["outliers"] for box in chart["elements"]] == [[-100, 100], []]
+
+
+def test_box_and_whiskers_ignores_points_plotted_over_boxes(run_chart):
+    chart = run_chart(
+        """
+        import matplotlib.pyplot as plt
+
+        first = list(range(1, 21)) + [100, 200]
+        second = [1, 2, 3, 4, 5]
+        plt.boxplot([first, second], patch_artist=True)
+        plt.plot([1] * len(first), first, "o")
+        plt.plot([2] * len(second), second, "o")
+        plt.show()
+        """
+    )
+
+    assert [box["outliers"] for box in chart["elements"]] == [[100, 200], []]
