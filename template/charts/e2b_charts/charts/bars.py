@@ -74,7 +74,7 @@ class BoxAndWhiskerChart(Chart2D):
                     "label": label,
                     "width": max(x_vertices) - x,
                     "height": max(y_vertices) - y,
-                    "outliers": [],
+                    "marker_lines": [],
                 }
             )
 
@@ -91,24 +91,30 @@ class BoxAndWhiskerChart(Chart2D):
         for i, line in enumerate(ax.lines):
             xdata = [dynamic_round(x) for x in line.get_xdata()]
             ydata = [dynamic_round(y) for y in line.get_ydata()]
+            values = line.get_ydata()
 
             if orientation == "vertical":
                 xdata, ydata = ydata, xdata
+                values = line.get_xdata()
 
-            if len(xdata) == 1:
-                for box in boxes:
-                    if box["x"] <= xdata[0] <= box["x"] + box["width"]:
-                        break
-                else:
-                    continue
-
-                box["outliers"].append(ydata[0])
-            if len(ydata) != 2:
+            # All outliers of a box are drawn as one line without a line style
+            is_marker_line = len(xdata) == 1 or (
+                line.get_linestyle() == "None" and len(set(xdata)) == 1
+            )
+            if not is_marker_line and len(xdata) != 2:
                 continue
             for box in boxes:
-                if box["x"] <= xdata[0] <= xdata[1] <= box["x"] + box["width"]:
+                if box["x"] <= xdata[0] <= xdata[-1] <= box["x"] + box["width"]:
                     break
             else:
+                continue
+
+            # Whiskers can have no line style too, but they start at the box
+            is_whisker = len(ydata) == 2 and (
+                max(ydata) == box["y"] or min(ydata) == box["y"] + box["height"]
+            )
+            if is_marker_line and not is_whisker:
+                box["marker_lines"].append(values)
                 continue
 
             if (
@@ -119,21 +125,32 @@ class BoxAndWhiskerChart(Chart2D):
                 box["median"] = ydata[0]
                 continue
 
-            lower_value = min(ydata)
-            upper_value = max(ydata)
-            if upper_value == box["y"]:
-                box["whisker_lower"] = lower_value
-            elif lower_value == box["y"] + box["height"]:
-                box["whisker_upper"] = upper_value
+            if max(ydata) == box["y"]:
+                box["whisker_lower"] = min(values)
+            elif min(ydata) == box["y"] + box["height"]:
+                box["whisker_upper"] = max(values)
+
+        for box in boxes:
+            # Outliers are always beyond the whiskers, unlike mean markers or
+            # data points plotted over the box. Compare the unrounded values, an
+            # outlier can be very close to a whisker
+            lower = float(box["whisker_lower"])
+            upper = float(box["whisker_upper"])
+            box["outliers"] = [
+                dynamic_round(value)
+                for values in box["marker_lines"]
+                if all(float(v) < lower or float(v) > upper for v in values)
+                for value in values
+            ]
 
         self.elements = [
             BoxAndWhiskerData(
                 label=box["label"],
-                min=box["whisker_lower"],
+                min=dynamic_round(box["whisker_lower"]),
                 first_quartile=box["y"],
                 median=box["median"],
                 third_quartile=box["y"] + box["height"],
-                max=box["whisker_upper"],
+                max=dynamic_round(box["whisker_upper"]),
                 outliers=box["outliers"],
             )
             for box in boxes
